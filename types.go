@@ -2,6 +2,7 @@ package arcana
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -197,6 +198,16 @@ type PatchOp struct {
 	Op    string `json:"op"`
 	Path  string `json:"path"`
 	Value any    `json:"value,omitempty"`
+}
+
+// MarshalJSON preserves an explicit null on writes, including view tombstones.
+// A missing value is not a JSON null. Removes keep the compact wire form.
+func (p PatchOp) MarshalJSON() ([]byte, error) {
+	type wire PatchOp
+	if p.Value == nil && (p.Op == "replace" || p.Op == "add") {
+		p.Value = json.RawMessage(`null`)
+	}
+	return json.Marshal(wire(p))
 }
 
 // Change represents a data mutation event from the application or database.

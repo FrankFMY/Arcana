@@ -4,6 +4,14 @@ An ESM client for the [Arcana Go server](https://github.com/FrankFMY/Arcana): no
 
 Package identity: [`@frankfmy/arcana-sdk`](https://www.npmjs.com/package/@frankfmy/arcana-sdk). Repository: [FrankFMY/Arcana, sdk/](https://github.com/FrankFMY/Arcana/tree/main/sdk). This is a client of that server protocol, not a standalone database or a replacement for server authorization.
 
+## Install the SDK
+
+```sh
+npm install @frankfmy/arcana-sdk@0.1.0
+```
+
+[Connect an authenticated client](#connect-to-your-server) or [choose a framework adapter](#framework-adapters-and-peer-isolation). For a client and server using the same paths and graph keys, see the [worked example](https://frankfmy.github.io/Arcana/#how-it-works).
+
 ## Build and install from source
 
 The source path works independently of npm version availability:
@@ -21,7 +29,7 @@ npm init -y
 npm install ../frankfmy-arcana-sdk-0.1.0.tgz
 ```
 
-You can also install an available exact registry version with `npm install @frankfmy/arcana-sdk@0.1.0`. Check the [version page](https://www.npmjs.com/package/@frankfmy/arcana-sdk/v/0.1.0); a staged placeholder is not that version.
+The [published SDK](https://www.npmjs.com/package/@frankfmy/arcana-sdk/v/0.1.0) is versioned independently from the Go module.
 
 ## Connect to your server
 

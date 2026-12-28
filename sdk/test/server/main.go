@@ -92,6 +92,12 @@ func main() {
 		mu.Unlock()
 		return &arcana.MutationResult{Changes: []arcana.Change{{Table: "items", RowID: "row", Columns: []string{"name"}}}}, nil
 	}}))
+	must(engine.RegisterMutation(arcana.MutationDef{Key: "clear_order", Handler: func(_ context.Context, _ arcana.Querier, _ arcana.Params) (*arcana.MutationResult, error) {
+		mu.Lock()
+		orderedCount = 0
+		mu.Unlock()
+		return &arcana.MutationResult{Changes: []arcana.Change{{Table: "items", RowID: "row", Columns: []string{"name"}}}}, nil
+	}}))
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	must(engine.Start(ctx))

@@ -206,6 +206,11 @@ async function main() {
       await waitForSubscriptions(url, 1);
       assert.deepEqual(ordered.data.map(ref => ref.id), ['a', 'b', 'c']);
     }
+    // Null tombstones must survive the Go JSON encoder. Missing values would
+    // leave undefined entries instead of emptying the subscribed view.
+    await client.mutate('clear_order', {});
+    await waitFor(() => ordered.data.length === 0, 'all ordered refs removed');
+    assert.deepEqual(ordered.data, []);
     ordered.destroy(); await waitForSubscriptions(url, 0);
     if (mode === 'http') {
       for (const endpoint of ['subscribe', 'mutate', 'unsubscribe', 'sync']) assert.ok(requests.includes(`/arcana/${endpoint}`));
