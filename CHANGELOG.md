@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Preserve explicit `null` values for field updates and view tombstones on the Go wire. Test the final item leaving a view with the installed TypeScript SDK over WebSocket and HTTP.
+- Align the guide with the SDK handshake, package imports and framework lifecycles. Include a working Go mount and check SQL row errors.
+
 ## v0.2.0
 
 ### Added

@@ -1,8 +1,33 @@
 package arcana
 
 import (
+	"encoding/json"
 	"testing"
 )
+
+func TestPatchNullOnWire(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ops  []PatchOp
+		want string
+	}{
+		{"last view row", DiffRefs([]Ref{{Table: "orders", ID: "14"}}, nil), `[{"op":"replace","path":"/0","value":null}]`},
+		{"clear field", DiffFields(map[string]any{"name": "x"}, map[string]any{"name": nil}), `[{"op":"replace","path":"/name","value":null}]`},
+		{"add null", DiffFields(nil, map[string]any{"name": nil}), `[{"op":"add","path":"/name","value":null}]`},
+		{"remove field", DiffFields(map[string]any{"name": "x"}, nil), `[{"op":"remove","path":"/name"}]`},
+		{"retain false", DiffFields(nil, map[string]any{"enabled": false}), `[{"op":"add","path":"/enabled","value":false}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := json.Marshal(tc.ops)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestDiffFieldsAdd(t *testing.T) {
 	old := map[string]any{"id": "u1"}

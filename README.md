@@ -1,41 +1,60 @@
 # Arcana
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/FrankFMY/arcana.svg)](https://pkg.go.dev/github.com/FrankFMY/arcana)
-[![Go Report Card](https://goreportcard.com/badge/github.com/FrankFMY/arcana)](https://goreportcard.com/report/github.com/FrankFMY/arcana)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+**Keep a PostgreSQL query live in a Go application.** Register a query and the columns
+it depends on. When a row changes, Arcana re-evaluates affected subscriptions and sends
+row patches and view membership changes to the TypeScript client.
 
-**Reactive Graph Sync Engine for Go** — real-time data synchronization between PostgreSQL and any frontend via normalized diffs.
+[Go reference](https://pkg.go.dev/github.com/FrankFMY/arcana) · [Interactive guide](https://frankfmy.github.io/Arcana/) · [TypeScript SDK](sdk/README.md) · [MIT](LICENSE)
 
-**[Website](https://frankfmy.github.io/Arcana/)** | **[Quick Start](#quick-start)** | **[API Reference](#api-reference)** | **[TypeScript SDK](sdk/)**
+```sh
+# In your Go module
+go get github.com/FrankFMY/arcana@main
+# In your frontend project
+npm install @frankfmy/arcana-sdk@0.1.0
+```
 
-Inspired by ZeroCache, Replicache, and Electric SQL — built for Go backends with a TypeScript SDK for frontends.
+[React, Vue and Svelte](sdk/README.md#framework-adapters-and-peer-isolation) are optional adapter imports from
+the same [npm package](https://www.npmjs.com/package/@frankfmy/arcana-sdk). The Go module
+and SDK have independent version numbers.
+
+![Two subscriptions: the order’s status changes in the full list and it leaves the open list.](assets/subscription.png)
+
+In this example, one query retains the shipped order and another selects only open orders.
+The first can supply the new status, while the second removes its reference. If you subscribe
+only to the filtered list, leaving it does not by itself deliver the new field value.
+Use unique row identities and a stable sort key. A change of order alone is not a
+membership change. For an authoritative refresh after missed updates, destroy the
+subscription and subscribe again after the connection is restored.
 
 ## Features
 
 - **Embeddable library** — not a standalone service, imports directly into your Go app
 - **Graph-based subscriptions** — define named SQL queries with typed parameters and table dependencies
-- **Built-in WebSocket transport** — zero-dependency real-time sync, no external services needed
+- **Built-in WebSocket transport** — runs in the Go process without a separate messaging service
 - **Mutations** — server-side write operations with automatic reactive invalidation
 - **Normalized in-memory store** — shared data across subscriptions with RefCount GC
-- **JSON Patch diffs** — RFC 6902 compliant, minimal data over the wire
+- **JSON Patch diffs** — send changed fields instead of resending whole rows
 - **Two update streams** — `table_diff` (row data, broadcast) + `view_diff` (structure, per-client)
 - **Reconnect sync** — catch-up via version history or full snapshot fallback
 - **Three change detection modes** — explicit notify, PostgreSQL LISTEN/NOTIFY with auto-triggers, WAL logical replication
 - **Pluggable transport** — built-in WebSocket, Centrifugo, or any custom transport
 - **TypeScript SDK** — reactive client with React, Vue 3, and Svelte 5 adapters, offline persistence, and codegen
 - **DevTools panel** — built-in dashboard for runtime inspection of graphs, subscriptions, and connections
-- **Production-ready** — retry with backoff, reconnect, UUID validation, configurable limits
+- **Operational controls** — retry with backoff, reconnect, UUID validation, configurable limits
 
 ## Installation
 
-```bash
-go get github.com/FrankFMY/arcana
-```
+Use the [Go and npm commands above](#arcana). The Go command resolves the current development branch and records the selected revision in `go.mod`. Each framework uses the same SDK package.
 
 ## Quick Start
 
+The helper below mounts endpoints on your existing `http.ServeMux`. Pass in the application’s
+PostgreSQL pool, its HTTP identity resolver, its WebSocket token verifier and a
+graph definition (for example `UserList` below). Both callbacks must authenticate the user and
+derive the authorized workspace on the server. Call `engine.Stop()` when shutting down.
+
 ```go
-package main
+package live
 
 import (
     "context"
@@ -45,32 +64,31 @@ import (
     "github.com/jackc/pgx/v5/pgxpool"
 )
 
-func main() {
-    pool, _ := pgxpool.New(context.Background(), "postgres://...")
-
+func Mount(ctx context.Context, pool *pgxpool.Pool, mux *http.ServeMux,
+    authenticate arcana.AuthFunc, verifyToken func(string) (*arcana.Identity, error),
+    graph arcana.GraphDef,
+) (*arcana.Engine, error) {
+    ws := arcana.NewWSTransport(arcana.WSTransportConfig{TokenAuthFunc: verifyToken})
     engine := arcana.New(arcana.Config{
-        Pool: arcana.PgxQuerier(pool),
-        AuthFunc: func(r *http.Request) (*arcana.Identity, error) {
-            return &arcana.Identity{
-                SeanceID:    r.Header.Get("X-Seance-ID"),
-                UserID:      "user-1",
-                WorkspaceID: "workspace-1",
-            }, nil
-        },
+        Pool: arcana.PgxQuerier(pool), Transport: ws, AuthFunc: authenticate,
     })
-
-    engine.Register(UserList)
-    engine.Start(context.Background())
-    defer engine.Stop()
-
-    mux := http.NewServeMux()
+    if err := engine.Register(graph); err != nil {
+        return nil, err
+    }
+    if err := engine.Start(ctx); err != nil {
+        return nil, err
+    }
+    mux.Handle("/arcana/ws", engine.WSHandler())
     mux.Handle("/arcana/", http.StripPrefix("/arcana", engine.Handler()))
-    mux.Handle("/ws", engine.WSHandler())
-    http.ListenAndServe(":8080", mux)
+    return engine, nil
 }
 ```
 
-That's it — built-in WebSocket transport with zero external dependencies. For Centrifugo or custom transports, see [Transport](#transport).
+[Connect an SDK client](sdk/README.md#connect-to-your-server) using the same paths. The SDK
+sends an application-issued token in the first WebSocket message. Choose an explicit
+[change detector](#change-detection) for writes outside Arcana; a socket alone does not watch
+writes to PostgreSQL. See [the full guide](https://frankfmy.github.io/Arcana/#how-it-works)
+for a matched Go and TypeScript example.
 
 ## Core Concepts
 
@@ -86,13 +104,12 @@ var UserList = arcana.GraphDef{
     Params: arcana.ParamSchema{
         "org_id": arcana.ParamUUID().Required(),
         "limit":  arcana.ParamInt().Default(50),
-        "role":   arcana.ParamString().OneOf("admin", "member", "viewer").Build(),
     },
 
     // Declares which tables/columns this graph depends on.
     // Changes to these columns trigger re-evaluation.
     Deps: []arcana.TableDep{
-        {Table: "users", Columns: []string{"id", "name", "email", "role"}},
+        {Table: "users", Columns: []string{"id", "workspace_id", "org_id", "name", "email", "role"}},
     },
 
     // Factory runs the SQL query and returns normalized refs + rows.
@@ -101,7 +118,7 @@ var UserList = arcana.GraphDef{
 
         rows, err := q.Query(ctx,
             `SELECT id, name, email, role FROM users
-             WHERE workspace_id = $1 AND org_id = $2 ORDER BY name LIMIT $3`,
+             WHERE workspace_id = $1 AND org_id = $2 ORDER BY id LIMIT $3`,
             wsID, p.UUID("org_id"), p.Int("limit"),
         )
         if err != nil {
@@ -112,7 +129,9 @@ var UserList = arcana.GraphDef{
         result := arcana.NewResult()
         for rows.Next() {
             var id, name, email, role string
-            rows.Scan(&id, &name, &email, &role)
+            if err := rows.Scan(&id, &name, &email, &role); err != nil {
+                return nil, err
+            }
 
             // AddRow stores the normalized row data
             result.AddRow("users", id, map[string]any{
@@ -125,7 +144,7 @@ var UserList = arcana.GraphDef{
                 Fields: []string{"id", "name", "email", "role"},
             })
         }
-        return result, nil
+        return result, rows.Err()
     },
 }
 ```
@@ -294,9 +313,11 @@ engine := arcana.New(arcana.Config{
     AuthFunc: authFunc,
     // WSTransport is created automatically
 })
-engine.Start(ctx)
+if err := engine.Start(ctx); err != nil {
+    return err
+}
 
-mux.Handle("/ws", engine.WSHandler()) // Mount the WS endpoint
+mux.Handle("/arcana/ws", engine.WSHandler()) // Mount only after Start succeeds
 ```
 
 The WS transport supports two auth modes:
@@ -365,6 +386,8 @@ mux.Handle("/arcana/", http.StripPrefix("/arcana", engine.Handler()))
 ```
 
 ### Endpoints
+
+The table shows handler-relative paths. With the mount above, `/subscribe` becomes `/arcana/subscribe`.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -682,7 +705,3 @@ Created and maintained by **Artem Prianishnikov / FrankFMY**.
 - [Website](https://frankfmy.com) · [GitHub](https://github.com/FrankFMY) · [npm](https://www.npmjs.com/~frankfmy)
 
 MIT, with the complete original grant in [LICENSE](LICENSE). Frameworks and the server retain their own licenses.
-
-## Packaged TypeScript SDK
-
-Package identity: [@frankfmy/arcana-sdk](https://www.npmjs.com/package/@frankfmy/arcana-sdk). See the [SDK source/artifact quickstart and runtime/adapter guide](sdk/README.md). Core, React, Vue and Svelte are separate export paths in one package. Source installation does not depend on registry availability. The Go product and existing demo are unchanged.
