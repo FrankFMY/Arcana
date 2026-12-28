@@ -2,802 +2,847 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Arcana — Reactive Data Sync for Go</title>
-<meta name="description" content="Embeddable Go library for real-time reactive data synchronization between PostgreSQL and any frontend. Built-in WebSocket, mutations, React/Vue/Svelte adapters, DevTools. Zero boilerplate.">
-<meta property="og:title" content="Arcana — Reactive Data Sync for Go">
-<meta property="og:description" content="Subscribe to a view. Get live updates. Zero boilerplate. Built-in WebSocket, mutations, React/Vue/Svelte. One record changed, every display updated.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcana — Reactive data sync for Go</title>
+<meta name="description" content="Define live PostgreSQL views in Go and subscribe from TypeScript. Set up Arcana WebSocket transport, mutations and React, Vue or Svelte adapters.">
+<meta property="og:title" content="Arcana — Reactive data sync for Go">
+<meta property="og:description" content="Follow an order from a PostgreSQL query to a live view with the Arcana Go engine and TypeScript SDK.">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#x25C8;</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2356e8cb' fill-rule='evenodd' d='M16 1 31 28H1ZM16 10 9 23H23Z'/%3E%3C/svg%3E">
 <style>
 :root {
-  --bg: #06080d;
-  --bg-elevated: #0c1017;
-  --bg-card: #111820;
-  --bg-code: #0a0f16;
-  --border: #1a2233;
-  --border-bright: #243044;
-  --text: #c8d6e5;
-  --text-muted: #5c7089;
-  --text-bright: #e8f0f8;
-  --accent: #00d4aa;
-  --accent-dim: #00a88a;
-  --accent-glow: rgba(0, 212, 170, 0.12);
-  --accent2: #4a90d9;
-  --accent2-glow: rgba(74, 144, 217, 0.1);
-  --red: #ff6b6b;
-  --yellow: #ffd93d;
-  --purple: #a78bfa;
-  --font-display: 'Outfit', -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  color-scheme: dark;
+  --bg: #080e17;
+  --panel: #101b29;
+  --code: #060c14;
+  --line: #27374a;
+  --bright: #f1f7ff;
+  --text: #c3d1e2;
+  --muted: #9fb2ca;
+  --mint: #56e8cb;
+  --blue: #94c2ff;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
-*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, pre, figure, ul, dl, dd { margin: 0; }
 body {
-  font-family: var(--font-display);
   background: var(--bg);
   color: var(--text);
-  line-height: 1.65;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
+  font: 1rem/1.65 system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 9999;
+[hidden] { display: none !important; }
+.container { width: min(1120px, 91%); margin-inline: auto; }
+section { padding-block: clamp(3rem, 6vw, 5.5rem); border-bottom: 1px solid var(--line); }
+[id] { scroll-margin-top: 5.5rem; }
+h1, h2, h3, strong, dt { color: var(--bright); }
+h1, h2, h3 { line-height: 1.14; letter-spacing: -.035em; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 5.25vw, 4.3rem); letter-spacing: -.052em; line-height: 1.06; }
+h2 { font-size: clamp(1.9rem, 3.6vw, 2.85rem); }
+h3 { font-size: 1.25rem; letter-spacing: -.02em; }
+p, ul, dl { margin-top: 1rem; }
+p { max-width: 70ch; }
+ul { padding-left: 1.25rem; }
+li + li, dt:not(:first-child) { margin-top: .8rem; }
+li::marker, a, h1 span { color: var(--mint); }
+a { text-underline-offset: .23em; text-decoration-thickness: 1px; }
+a:hover { color: var(--bright); }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+svg { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+code, pre, .label, .code-header { font-family: var(--mono); }
+code { font-size: .92em; color: var(--blue); }
+.label { color: var(--mint); font-weight: 600; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: .85rem; }
+.links, .hero-actions, .versions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.35rem; }
+.links { margin-top: 1.25rem; font-size: .95rem; }
+.skip { position: absolute; z-index: 3; left: 1rem; top: -10rem; background: var(--panel); padding: .8rem; }
+.skip:focus { top: 1rem; }
+nav { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav .container, .nav-links, .nav-logo, footer .container { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.45rem; }
+nav .container, footer .container { justify-content: space-between; padding-block: .85rem; }
+nav a { display: inline-flex; align-items: center; min-height: 2.6rem; color: var(--text); text-decoration: none; font-size: .93rem; }
+nav a:hover, .nav-logo svg { color: var(--mint); }
+.nav-logo { gap: .55rem; font-size: 1.3rem; font-weight: 700; color: var(--bright); letter-spacing: -.03em; }
+.nav-logo svg { width: 1.7rem; height: 1.7rem; }
+.nav-gh { gap: .35rem; }
+.nav-gh svg, .doc-card svg { width: 1rem; height: 1rem; }
+
+/* Overview */
+.hero {
+  background:
+    radial-gradient(ellipse at 75% 30%, #133c414d, transparent 60%),
+    linear-gradient(#1a2b3c44 1px, transparent 1px),
+    linear-gradient(90deg, #1a2b3c44 1px, transparent 1px);
+  background-size: auto, 48px 48px, 48px 48px;
 }
-.orb { position: absolute; border-radius: 50%; filter: blur(120px); pointer-events: none; }
-.orb-1 { width: 600px; height: 600px; background: radial-gradient(circle, rgba(0,212,170,0.08) 0%, transparent 70%); top: -200px; left: -200px; animation: of1 20s ease-in-out infinite; }
-.orb-2 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(74,144,217,0.06) 0%, transparent 70%); top: -100px; right: -150px; animation: of2 25s ease-in-out infinite; }
-@keyframes of1 { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(80px,40px) scale(1.1)} 66%{transform:translate(-40px,80px) scale(.95)} }
-@keyframes of2 { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(-60px,60px) scale(.9)} 66%{transform:translate(40px,-40px) scale(1.05)} }
-.grid-bg {
-  position: fixed; inset: 0;
-  background-image: linear-gradient(rgba(26,34,51,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(26,34,51,0.25) 1px, transparent 1px);
-  background-size: 60px 60px; pointer-events: none;
-  mask-image: radial-gradient(ellipse 80% 50% at 50% 20%, black 10%, transparent 70%);
+.hero .container, .code-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
 }
-.container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-section { padding: 120px 0; position: relative; }
-.reveal { opacity: 0; transform: translateY(30px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); }
-.reveal.visible { opacity: 1; transform: translateY(0); }
-.reveal-delay-1 { transition-delay: .1s } .reveal-delay-2 { transition-delay: .2s } .reveal-delay-3 { transition-delay: .3s }
-
-/* NAV */
-nav { position: fixed; top: 0; width: 100%; z-index: 100; padding: 14px 0; background: rgba(6,8,13,0.8); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--border); transition: padding .3s; }
-nav.scrolled { padding: 10px 0; background: rgba(6,8,13,0.95); }
-nav .container { display: flex; align-items: center; justify-content: space-between; }
-.nav-logo { font-size: 20px; font-weight: 700; color: var(--accent); text-decoration: none; letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; transition: opacity .2s; }
-.nav-logo:hover { opacity: .85 }
-.nav-logo svg { width: 24px; height: 24px; }
-.nav-links { display: flex; gap: 28px; align-items: center; }
-.nav-links a { color: var(--text-muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color .2s; position: relative; }
-.nav-links a:not(.nav-gh):hover { color: var(--text-bright); }
-.nav-links a:not(.nav-gh)::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 1.5px; background: var(--accent); transition: width .3s; }
-.nav-links a:not(.nav-gh):hover::after { width: 100%; }
-.nav-gh { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border: 1px solid var(--border-bright); border-radius: 8px; font-size: 13px; color: var(--text) !important; transition: all .25s; }
-.nav-gh:hover { border-color: var(--accent); color: var(--accent) !important; box-shadow: 0 0 20px rgba(0,212,170,.1); }
-.nav-gh svg { width: 16px; height: 16px; fill: currentColor; }
-
-/* HERO */
-.hero { min-height: 100vh; display: flex; align-items: center; padding-top: 80px; position: relative; }
-.hero-inner { text-align: center; max-width: 840px; margin: 0 auto; }
-.hero-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 18px; border-radius: 100px; background: var(--accent-glow); border: 1px solid rgba(0,212,170,.2); font-size: 13px; font-weight: 500; color: var(--accent); margin-bottom: 36px; animation: fadeDown .8s ease-out; }
-.hero-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease infinite; flex-shrink: 0; }
-@keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,212,170,.4)} 50%{opacity:.7;box-shadow:0 0 0 8px rgba(0,212,170,0)} }
-@keyframes fadeDown { from{opacity:0;transform:translateY(-16px)} to{opacity:1;transform:translateY(0)} }
-@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
-.hero h1 { font-size: clamp(44px,6.5vw,76px); font-weight: 800; line-height: 1.05; color: var(--text-bright); letter-spacing: -2.5px; margin-bottom: 28px; animation: fadeUp .8s ease-out .15s both; }
-.hero h1 .gradient { background: linear-gradient(135deg, var(--accent) 0%, #3dd6c8 40%, var(--accent2) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
-.hero p { font-size: 19px; color: var(--text-muted); max-width: 580px; margin: 0 auto 44px; line-height: 1.75; animation: fadeUp .8s ease-out .3s both; }
-.hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; animation: fadeUp .8s ease-out .45s both; }
-.btn-primary { padding: 15px 36px; background: linear-gradient(135deg, var(--accent), var(--accent-dim)); color: var(--bg); border: none; border-radius: 12px; font-size: 15px; font-weight: 600; font-family: var(--font-display); cursor: pointer; text-decoration: none; transition: all .3s cubic-bezier(.16,1,.3,1); box-shadow: 0 0 30px rgba(0,212,170,.2), inset 0 1px 0 rgba(255,255,255,.15); }
-.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 40px rgba(0,212,170,.35), inset 0 1px 0 rgba(255,255,255,.15); }
-.btn-secondary { padding: 15px 36px; background: rgba(255,255,255,.03); color: var(--text); border: 1px solid var(--border-bright); border-radius: 12px; font-size: 15px; font-weight: 500; font-family: var(--font-display); cursor: pointer; text-decoration: none; transition: all .3s; }
-.btn-secondary:hover { border-color: var(--text-muted); color: var(--text-bright); background: rgba(255,255,255,.05); }
-.install-bar { margin-top: 52px; display: inline-flex; align-items: center; gap: 12px; padding: 14px 22px; background: var(--bg-code); border: 1px solid var(--border); border-radius: 12px; font-family: var(--font-mono); font-size: 14px; animation: fadeUp .8s ease-out .6s both; transition: border-color .3s; }
-.install-bar:hover { border-color: var(--border-bright); }
-.install-bar .dollar { color: var(--text-muted); user-select: none; }
-.install-bar code { color: var(--accent); }
-.install-bar button { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; transition: all .2s; border-radius: 4px; display: flex; align-items: center; }
-.install-bar button:hover { color: var(--accent); background: rgba(0,212,170,.08); }
-.copy-icon, .check-icon { width: 16px; height: 16px; }
-.check-icon { display: none; color: var(--accent); }
-.install-bar button.copied .copy-icon { display: none; }
-.install-bar button.copied .check-icon { display: block; }
-
-/* FLOW */
-.flow { margin: 80px auto 0; padding: 40px 44px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); line-height: 2; text-align: left; max-width: 720px; position: relative; overflow: hidden; animation: fadeUp .8s ease-out .75s both; }
-.flow::before { content: ''; position: absolute; top: -1px; left: 15%; right: 15%; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
-.flow .hl { color: var(--accent); } .flow .hl2 { color: var(--accent2); } .flow .dim { color: #2a3a4c; } .flow .wh { color: var(--text-bright); }
-
-/* SECTION HEADINGS */
-.section-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 3px; color: var(--accent); margin-bottom: 16px; }
-.section-title { font-size: clamp(30px,4vw,46px); font-weight: 700; color: var(--text-bright); letter-spacing: -1.5px; margin-bottom: 16px; line-height: 1.12; }
-.section-desc { font-size: 17px; color: var(--text-muted); max-width: 620px; line-height: 1.7; }
-
-/* STATS */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-top: 80px; }
-.stat { padding: 36px 24px; background: var(--bg-card); text-align: center; }
-.stat-value { font-size: 36px; font-weight: 800; letter-spacing: -1px; margin-bottom: 6px; }
-.stat-value .a1 { color: var(--accent); } .stat-value .a2 { color: var(--accent2); } .stat-value .a3 { color: var(--purple); } .stat-value .a4 { color: var(--yellow); }
-.stat-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-
-/* FEATURES */
-.features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 64px; }
-.feature-card { padding: 32px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; transition: all .4s cubic-bezier(.16,1,.3,1); position: relative; overflow: hidden; }
-.feature-card::before { content: ''; position: absolute; inset: 0; border-radius: 16px; padding: 1px; background: linear-gradient(135deg, transparent 40%, rgba(0,212,170,.15) 100%); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity .4s; }
-.feature-card:hover { transform: translateY(-6px); box-shadow: 0 24px 48px rgba(0,0,0,.25); border-color: transparent; }
-.feature-card:hover::before { opacity: 1; }
-.feature-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; font-size: 22px; }
-.fi-green { background: rgba(0,212,170,.1); border: 1px solid rgba(0,212,170,.12); }
-.fi-blue { background: rgba(74,144,217,.1); border: 1px solid rgba(74,144,217,.12); }
-.fi-purple { background: rgba(167,139,250,.1); border: 1px solid rgba(167,139,250,.12); }
-.fi-yellow { background: rgba(255,217,61,.08); border: 1px solid rgba(255,217,61,.1); }
-.fi-red { background: rgba(255,107,107,.08); border: 1px solid rgba(255,107,107,.1); }
-.feature-card h3 { font-size: 17px; font-weight: 600; color: var(--text-bright); margin-bottom: 10px; }
-.feature-card p { font-size: 14px; color: var(--text-muted); line-height: 1.7; }
-.feature-card code { font-family: var(--font-mono); font-size: 12px; background: rgba(0,212,170,.08); padding: 2px 6px; border-radius: 4px; color: var(--accent); }
-
-/* CODE */
-.code-section { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; margin-top: 72px; }
-.code-block { background: var(--bg-code); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; transition: border-color .3s; }
-.code-block:hover { border-color: var(--border-bright); }
-.code-header { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 500; color: var(--text-muted); font-family: var(--font-mono); }
-.code-dots { display: flex; gap: 6px; margin-right: 8px; }
-.code-dot { width: 10px; height: 10px; border-radius: 50%; }
-.code-dot-r { background: #ff5f57; } .code-dot-y { background: #febc2e; } .code-dot-g { background: #28c840; }
-.code-body { padding: 24px; font-family: var(--font-mono); font-size: 13px; line-height: 1.85; overflow-x: auto; white-space: pre; }
-.code-body .kw { color: var(--purple); } .code-body .fn { color: var(--accent2); } .code-body .st { color: var(--accent); } .code-body .cm { color: #3a4a5c; } .code-body .nu { color: var(--yellow); } .code-body .tp { color: #e8a0bf; }
-.code-explain { padding-top: 12px; }
-.code-explain h3 { font-size: 24px; font-weight: 600; color: var(--text-bright); margin-bottom: 16px; letter-spacing: -.5px; }
-.code-explain p { font-size: 15px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.75; }
-.code-explain ul { list-style: none; padding: 0; }
-.code-explain li { padding: 10px 0; padding-left: 24px; position: relative; font-size: 14.5px; color: var(--text-muted); line-height: 1.55; }
-.code-explain li::before { content: ''; position: absolute; left: 0; top: 16px; width: 8px; height: 2px; background: var(--accent); border-radius: 1px; }
-
-/* COMPARISON */
-.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 64px; }
-.comp-card { padding: 36px; border-radius: 16px; border: 1px solid var(--border); transition: transform .3s; }
-.comp-card:hover { transform: translateY(-4px); }
-.comp-before { background: rgba(255,107,107,.02); border-color: rgba(255,107,107,.12); }
-.comp-after { background: var(--accent-glow); border-color: rgba(0,212,170,.18); }
-.comp-card h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 2.5px; margin-bottom: 24px; font-weight: 600; }
-.comp-before h4 { color: var(--red); } .comp-after h4 { color: var(--accent); }
-.comp-card .code-body { padding: 0; font-size: 12.5px; line-height: 1.75; }
-.comp-lines { color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
-
-/* ARCHITECTURE */
-.arch-diagram { margin-top: 64px; padding: 56px 48px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; text-align: center; position: relative; overflow: hidden; }
-.arch-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
-.arch-box { padding: 14px 28px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid; transition: all .3s; }
-.arch-box:hover { transform: scale(1.05); }
-.arch-client { background: rgba(74,144,217,.06); border-color: rgba(74,144,217,.18); color: var(--accent2); }
-.arch-transport { background: rgba(167,139,250,.06); border-color: rgba(167,139,250,.18); color: var(--purple); }
-.arch-core { background: var(--accent-glow); border-color: rgba(0,212,170,.18); color: var(--accent); }
-.arch-db { background: rgba(255,217,61,.06); border-color: rgba(255,217,61,.18); color: var(--yellow); }
-.arch-arrow { color: var(--text-muted); padding: 18px 0; display: flex; justify-content: center; align-items: center; gap: 12px; font-family: var(--font-mono); font-size: 12px; }
-.arch-arrow span { color: var(--border-bright); font-size: 18px; }
-
-/* TABS */
-.tab-bar { display: flex; gap: 4px; margin-bottom: 0; background: var(--bg-code); border: 1px solid var(--border); border-bottom: none; border-radius: 12px 12px 0 0; padding: 6px 6px 0; }
-.tab-btn { padding: 10px 20px; border: none; background: transparent; color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; font-weight: 500; cursor: pointer; border-radius: 8px 8px 0 0; transition: all .2s; }
-.tab-btn:hover { color: var(--text); background: rgba(255,255,255,.03); }
-.tab-btn.active { color: var(--accent); background: var(--bg-code); border-bottom: 2px solid var(--accent); }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
-.tab-code .code-block { border-radius: 0 0 16px 16px; border-top: 1px solid var(--border); }
-
-/* DOCS */
-.docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 64px; }
-.doc-card { text-decoration: none; color: inherit; display: block; }
-.doc-card .feature-card { height: 100%; }
-.doc-card:hover .feature-card h3 { color: var(--accent); }
-
-/* CTA */
-.cta { text-align: center; padding: 120px 0; position: relative; }
-.cta::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 100%, rgba(0,212,170,.04) 0%, transparent 60%); pointer-events: none; }
-.cta-title { font-size: clamp(28px,4vw,44px); font-weight: 700; color: var(--text-bright); letter-spacing: -1px; margin-bottom: 20px; }
-.cta-desc { font-size: 17px; color: var(--text-muted); max-width: 500px; margin: 0 auto 36px; line-height: 1.7; }
-
-/* FOOTER */
-footer { padding: 48px 0; border-top: 1px solid var(--border); text-align: center; }
-footer p { font-size: 13px; color: var(--text-muted); }
-footer a { color: var(--accent); text-decoration: none; transition: opacity .2s; }
-footer a:hover { opacity: .8; }
-.divider { height: 1px; background: linear-gradient(90deg, transparent, var(--border-bright), transparent); }
-
-/* RESPONSIVE */
-@media (max-width: 1024px) { .features-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 768px) {
-  section { padding: 80px 0; }
-  .code-section, .comparison { grid-template-columns: 1fr; }
-  .features-grid { grid-template-columns: 1fr; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .nav-links a:not(.nav-gh) { display: none; }
-  .hero h1 { letter-spacing: -1.5px; }
-  .flow { padding: 24px 20px; font-size: 11px; }
-  .arch-diagram { padding: 32px 20px; }
-  .arch-box { padding: 10px 18px; font-size: 12px; }
+.versions { margin-bottom: 1.35rem; font: .85rem/1.5 var(--mono); gap: .5rem 1rem; }
+.versions a { color: var(--text); }
+.hero p { font-size: clamp(1.05rem, 1.6vw, 1.2rem); max-width: 47ch; margin-top: 1.4rem; }
+.hero-actions { margin-top: 1.8rem; gap: .75rem; }
+.btn-primary, .btn-secondary {
+  border-radius: .55rem;
+  padding: .75rem 1.25rem;
+  font-weight: 650;
+  text-decoration: none;
+  border: 1px solid transparent;
 }
-@media (max-width: 480px) { .stat { padding: 24px 16px; } .stat-value { font-size: 28px; } .install-bar { font-size: 12px; padding: 10px 16px; } }
+.btn-primary { background: var(--mint); color: var(--code); }
+.btn-primary:hover { background: #92fbe5; color: var(--code); }
+.btn-secondary { background: var(--panel); color: var(--bright); border-color: #476074; }
+.btn-secondary:hover, .doc-card:hover { border-color: var(--mint); }
+.install-bar {
+  margin-top: 1.6rem;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  background: var(--code);
+  border: 1px solid var(--line);
+  padding: .35rem .4rem .35rem 1rem;
+  gap: .85rem;
+  border-radius: .6rem;
+  position: relative;
+}
+.install-bar code { color: var(--bright); user-select: all; padding-block: .25rem; }
+.install-bar button { display: grid; place-items: center; color: var(--mint); min-width: 2.6rem; min-height: 2.6rem; }
+#copy-status { position: absolute; top: 100%; left: 0; font-size: .85rem; color: var(--mint); }
+.flow, .feature-card, .doc-card, .table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+.flow {
+  background: linear-gradient(125deg, #122537, #0d1926);
+  padding: clamp(1rem, 3vw, 2.25rem);
+  border-color: #365264;
+  box-shadow: 0 1.5rem 4rem #0003;
+}
+.flow figcaption { display: flex; gap: .7rem; align-items: center; margin-bottom: 1.4rem; }
+.flow figcaption::after { content: ""; height: 1px; background: #385161; flex: 1; }
+.node, .branch { background: var(--code); border-radius: .65rem; border: 1px solid #33495b; padding: 1rem; }
+.node { display: flex; align-items: center; gap: 1rem; }
+.node svg, .feature-card svg { color: var(--mint); width: 1.65rem; height: 1.65rem; }
+.flow small { display: block; color: var(--muted); font-size: .88rem; }
+.connector { margin-left: 1.8rem; border-left: 1px dashed var(--mint); padding: .6rem 0 .6rem 1.65rem; color: var(--muted); font-size: .85rem; }
+.engine { background: #0c3035; border-color: #25887c; }
+.branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.branch code { color: var(--mint); }
+.branch:last-child code { color: var(--blue); }
+
+/* Guide and reference */
+.features-grid, .docs-grid { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.feature-card, .doc-card { padding: clamp(1.2rem, 2vw, 1.7rem); }
+.feature-card h3 { margin-top: .8rem; }
+.feature-card p, .doc-card p, dd { font-size: .96rem; color: #b6c8dc; }
+.feature-card p, .doc-card p { margin-top: .65rem; }
+.code-section { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-top: 2.2rem; align-items: start; }
+.code-section + .code-section { padding-top: 2.5rem; border-top: 1px solid var(--line); }
+.code-explain h3 { font-size: 1.45rem; }
+.code-block { border: 1px solid var(--line); border-radius: .85rem; background: var(--code); min-width: 0; }
+.code-block + .code-block, .code-explain p + .code-block, .tab-panel:not([hidden]) + .tab-panel:not([hidden]) { margin-top: 1rem; }
+.code-header { background: var(--panel); border-radius: .85rem .85rem 0 0; color: var(--muted); font-size: .82rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }
+.code-body { padding: 1.25rem; font-size: .9rem; line-height: 1.65; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.code-body code { font: inherit; color: #e2ebf6; }
+.code-body .kw { color: #c6adff; }
+.code-body .st { color: var(--mint); }
+.code-body .fn { color: var(--blue); }
+.code-body .cm { color: var(--muted); }
+.note { padding: 1rem 1.3rem; border-left: 3px solid var(--blue); background: #142033; margin-top: 2rem; max-width: none; }
+.tab-bar { display: flex; gap: .4rem; margin-bottom: 1rem; }
+.tab-btn { font-weight: 600; color: var(--text); padding: .7rem 1.3rem; border-radius: .4rem; border-bottom: 3px solid var(--line); }
+.tab-btn:hover { color: var(--bright); }
+.tab-btn[aria-selected="true"] { color: var(--mint); border-bottom-color: currentColor; background: #123036; }
+.table-wrap { margin-top: 2rem; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+th, td { padding: .85rem 1.25rem; vertical-align: top; }
+th { color: var(--bright); }
+thead { background: #182638; }
+tbody tr { border-top: 1px solid var(--line); }
+tbody th { font: .92rem/1.65 var(--mono); color: var(--mint); }
+tbody th code { margin-left: .75rem; }
+.doc-card { text-decoration: none; }
+.doc-card h3 { display: flex; justify-content: space-between; gap: .6rem; color: var(--mint); }
+footer { padding: 1.25rem 0; font-size: .92rem; color: var(--muted); }
+
+@media (max-width: 960px) {
+  nav { position: static; }
+  [id] { scroll-margin-top: 1rem; }
+  .nav-links { gap: .15rem 1.15rem; }
+  .hero .container, .code-section { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
+  section .container { max-width: 46rem; }
+  .flow { margin-top: 1rem; }
+  .features-grid, .docs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .features-grid, .docs-grid { grid-template-columns: minmax(0, 1fr); }
+  nav .container { gap: .25rem; }
+  .nav-links { justify-content: flex-start; gap: 0 1rem; }
+  .nav-links a { font-size: .88rem; min-height: 2.35rem; }
+  .hero-actions > a, .tab-btn { flex: auto; padding-inline: .5rem; text-align: center; }
+  .branches { grid-template-columns: minmax(0, 1fr); }
+  .code-body { padding: 1rem; font-size: .86rem; }
+  .install-bar { padding-left: .75rem; gap: .25rem; font-size: .92rem; }
+  th, td { padding: .7rem .55rem; }
+  table { table-layout: fixed; font-size: .92rem; }
+  th:first-child { width: 54%; }
+  tbody th code { display: block; margin: .15rem 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  a, button { transition: color .15s, border-color .15s, background-color .15s; }
+}
 </style>
 </head>
 <body>
-<div class="grid-bg"></div>
-
-<nav id="nav">
+<a class="skip" href="#main">Skip to content</a>
+<nav id="nav" aria-label="Main">
   <div class="container">
-    <a href="#" class="nav-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+    <a href="#main" class="nav-logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 22H1L12 2Zm0 8-4 8h8l-4-8Z"/></svg>
       Arcana
     </a>
     <div class="nav-links">
       <a href="#features">Features</a>
-      <a href="#how-it-works">How It Works</a>
+      <a href="#how-it-works">Go setup</a>
+      <a href="#sdk">SDK</a>
       <a href="#mutations">Mutations</a>
       <a href="#architecture">Architecture</a>
-      <a href="#sdk">SDK</a>
       <a href="#api">API</a>
       <a href="#docs">Docs</a>
-      <a href="https://github.com/FrankFMY/arcana" class="nav-gh" target="_blank" rel="noopener">
-        <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        GitHub
+      <a class="nav-gh" href="https://github.com/FrankFMY/Arcana">GitHub
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
       </a>
     </div>
   </div>
 </nav>
-
+<main id="main">
 <section class="hero">
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
   <div class="container">
-    <div class="hero-inner">
-      <div class="hero-badge">v0.2.0 &middot; Open Source &middot; MIT License</div>
-      <h1>Reactive data sync<br>for <span class="gradient">Go backends</span></h1>
-      <p>Subscribe to a view. Get live updates. Zero boilerplate. Arcana syncs your PostgreSQL data to any frontend through normalized diffs&thinsp;&mdash;&thinsp;one record changed, every display updated.</p>
+    <div>
+      <div class="versions">
+        <a href="https://github.com/FrankFMY/Arcana/releases">Go releases</a>
+        <a href="https://github.com/FrankFMY/Arcana/tree/main/sdk#readme">TypeScript SDK 0.1.0</a>
+        <a href="https://github.com/FrankFMY/Arcana/blob/main/LICENSE">MIT License</a>
+      </div>
+      <h1>Reactive data sync<br><span>for Go backends</span></h1>
+      <p>Define a PostgreSQL query in Go. Subscribe from TypeScript. Arcana sends row changes and updates to the list of matching records over WebSocket.</p>
       <div class="hero-actions">
-        <a href="#how-it-works" class="btn-primary">Quick Start</a>
-        <a href="https://github.com/FrankFMY/arcana" class="btn-secondary" target="_blank" rel="noopener">View on GitHub</a>
+        <a href="#how-it-works" class="btn-primary">Go quick start</a>
+        <a href="#sdk" class="btn-secondary">Connect a client</a>
+      </div>
+      <div class="links">
+        <a href="https://github.com/FrankFMY/Arcana/blob/main/sdk/README.md">SDK guide</a>
+        <a href="https://github.com/FrankFMY/Arcana/tree/main/sdk">SDK source</a>
+        <a href="https://www.npmjs.com/package/@frankfmy/arcana-sdk">@frankfmy/arcana-sdk</a>
       </div>
       <div class="install-bar">
-        <span class="dollar">$</span>
-        <code>go get github.com/FrankFMY/arcana</code>
-        <button id="copyBtn" title="Copy">
-          <svg class="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-          <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        <code id="install">go get github.com/FrankFMY/arcana@main</code>
+        <button id="copyBtn" type="button" aria-label="Copy Go install command" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM5 15H3V3h12v2"/></svg>
         </button>
-      </div>
-      <div class="flow">
-<span class="dim">// Your app mutates data as usual</span>
-db.Exec(<span class="st">"UPDATE orders SET status = 'paid'"</span>)
-engine.<span class="fn">Notify</span>(ctx, arcana.Change{Table: <span class="st">"orders"</span>, RowID: id})
-
-<span class="dim">         &#9484;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9488;</span>
-<span class="dim">         &#9474;</span>  <span class="wh">Arcana Engine</span>                        <span class="dim">&#9474;</span>
-<span class="dim">         &#9474;</span>  <span class="hl">registry</span> <span class="dim">&#8594;</span> <span class="hl">invalidate</span> <span class="dim">&#8594;</span> <span class="hl">diff</span> <span class="dim">&#8594;</span> <span class="hl">send</span>  <span class="dim">&#9474;</span>
-<span class="dim">         &#9492;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9496;</span>
-                       <span class="dim">&#9474;</span>
-          <span class="hl2">table_diff</span> <span class="dim">&#8594;</span> Built-in WebSocket <span class="dim">&#8594;</span> <span class="hl2">Browser</span>
-                       <span class="dim">&#9474;</span>
-<span class="dim">         &#9484;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9488;</span>
-<span class="dim">         &#9474;</span>  <span class="wh">React / Vue / Svelte</span>               <span class="dim">&#9474;</span>
-<span class="dim">         &#9474;</span>  <span class="hl">1 record &#8594; 100 UI locations updated</span>  <span class="dim">&#9474;</span>
-<span class="dim">         &#9492;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9496;</span>
+        <span id="copy-status" role="status"></span>
       </div>
     </div>
+    <figure class="flow">
+      <figcaption class="label">Inside a subscription</figcaption>
+      <div class="node">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a9 4 0 1 0 18 0A9 4 0 1 0 3 6Zm0 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0"/></svg>
+        <div><strong>PostgreSQL</strong><small>An order ships</small></div>
+      </div>
+      <div class="connector">The app reports a status change</div>
+      <div class="node engine">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 7 12 12 2 7 12 2ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+        <div><strong>Arcana in Go</strong><small>Re-evaluate <code>orders_list</code></small></div>
+      </div>
+      <div class="connector">Possible WebSocket updates</div>
+      <div class="branches">
+        <div class="branch"><code>table_diff</code><small>Changed row fields</small></div>
+        <div class="branch"><code>view_diff</code><small>Changed list membership</small></div>
+      </div>
+    </figure>
   </div>
 </section>
-
-<section style="padding: 0;">
-  <div class="container">
-    <div class="stats reveal">
-      <div class="stat"><div class="stat-value"><span class="a1">0</span></div><div class="stat-label">External dependencies</div></div>
-      <div class="stat"><div class="stat-value"><span class="a2">3</span></div><div class="stat-label">Framework adapters</div></div>
-      <div class="stat"><div class="stat-value"><span class="a3">&lt; 5ms</span></div><div class="stat-label">Diff generation</div></div>
-      <div class="stat"><div class="stat-value"><span class="a4">100%</span></div><div class="stat-label">Type-safe</div></div>
-    </div>
-  </div>
-</section>
-
-<div class="divider" style="margin-top:120px;"></div>
 
 <section id="features">
   <div class="container">
-    <div class="reveal">
-      <div class="section-label">Why Arcana</div>
-      <div class="section-title">Everything you need for real-time sync</div>
-      <div class="section-desc">No more hand-rolling WebSocket hubs, event mappers, and subscription managers. Define views, subscribe, done.</div>
-    </div>
+    <div class="label">Features</div>
+    <h2>From query to live view</h2>
+    <p>A graph names a query and declares its dependencies. A view is a subscription to that graph with a specific set of parameters.</p>
     <div class="features-grid">
-      <div class="feature-card reveal reveal-delay-1"><div class="feature-icon fi-green">&#9889;</div><h3>Built-in WebSocket</h3><p>Zero-dependency real-time transport. Two auth modes: HTTP upgrade (cookies/headers) and token-based (SPA/mobile). Subscribe, mutate, sync &mdash; all over a single connection.</p></div>
-      <div class="feature-card reveal reveal-delay-2"><div class="feature-icon fi-blue">&#128225;</div><h3>Server-Side Mutations</h3><p>Register write operations with <code>RegisterMutation()</code>. Execute via HTTP or WebSocket. Typed parameter validation + automatic reactive invalidation.</p></div>
-      <div class="feature-card reveal reveal-delay-3"><div class="feature-icon fi-purple">&#128268;</div><h3>React / Vue / Svelte</h3><p>First-class adapters for all three frameworks. <code>useView</code>, <code>useRow</code>, <code>useMutation</code>, <code>useStatus</code> &mdash; reactive hooks with SSR support and offline persistence.</p></div>
-      <div class="feature-card reveal reveal-delay-1"><div class="feature-icon fi-yellow">&#129504;</div><h3>DevTools Panel</h3><p>Built-in dark-themed dashboard. Graphs, mutations, subscriptions, WS connections, data store rows &mdash; all visible at a glance with 2-second auto-refresh.</p></div>
-      <div class="feature-card reveal reveal-delay-2"><div class="feature-icon fi-green">&#128202;</div><h3>Normalized Data Store</h3><p>One record, one source of truth, 100 display locations. Change a company name once &mdash; every view using it updates instantly via normalized diffs.</p></div>
-      <div class="feature-card reveal reveal-delay-3"><div class="feature-icon fi-blue">&#128203;</div><h3>Two Update Streams</h3><p><code>table_diff</code> for data changes (broadcast to workspace), <code>view_diff</code> for structural changes (private per session). Minimal traffic, maximum precision.</p></div>
-      <div class="feature-card reveal reveal-delay-1"><div class="feature-icon fi-red">&#128161;</div><h3>Smart Invalidation</h3><p>Column-level filtering. Only re-compute views that depend on changed columns. Explicit notify, pg_notify, or WAL &mdash; your choice.</p></div>
-      <div class="feature-card reveal reveal-delay-2"><div class="feature-icon fi-purple">&#128274;</div><h3>Security by Design</h3><p>Graphs are the security boundary. No graph, no data. Factory functions = authorization logic. 409 masking hides resource existence.</p></div>
-      <div class="feature-card reveal reveal-delay-3"><div class="feature-icon fi-yellow">&#128244;</div><h3>Offline Support</h3><p>IndexedDB adapter. Load from cache when offline. Reconnect with version vectors &mdash; get only what changed. Zero data loss.</p></div>
+      <div class="feature-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M10 10v10M3 15h18"/></svg>
+        <h3>Normalized rows</h3>
+        <p>Views hold ordered references. Several views can point to the same row in the client store, keyed by table and ID.</p>
+      </div>
+      <div class="feature-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
+        <h3>Built-in WebSocket</h3>
+        <p>Use one connection for subscriptions, updates and <a href="#mutations">mutations</a>. The SDK attempts to restore active views after reconnecting.</p>
+      </div>
+      <div class="feature-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/></svg>
+        <h3>Framework adapters</h3>
+        <p>Use the ESM client on its own or import the <a href="#adapters">React, Vue or Svelte adapter</a> for your application.</p>
+      </div>
     </div>
   </div>
 </section>
 
-<div class="divider"></div>
-
 <section id="how-it-works">
   <div class="container">
-    <div class="reveal"><div class="section-label">Quick Start</div><div class="section-title">Three steps to reactive data</div></div>
-    <div class="code-section reveal">
-      <div>
-        <div class="code-block">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>main.go</div>
-          <div class="code-body"><span class="cm">// 1. Create engine (zero config WS transport)</span>
-engine := arcana.<span class="fn">New</span>(arcana.Config{
-    Pool:     arcana.<span class="fn">PgxQuerier</span>(pgPool),
-    AuthFunc: myAuthFunc,
-})
-
-<span class="cm">// 2. Register graphs + mutations</span>
-engine.<span class="fn">Register</span>(UsersListGraph, OrdersGraph)
-engine.<span class="fn">RegisterMutation</span>(CreateTask)
-
-<span class="cm">// 3. Start + mount</span>
-engine.<span class="fn">Start</span>(ctx)
-mux.<span class="fn">Handle</span>(<span class="st">"/arcana/"</span>, http.<span class="fn">StripPrefix</span>(
-    <span class="st">"/arcana"</span>, engine.<span class="fn">Handler</span>()))
-mux.<span class="fn">Handle</span>(<span class="st">"/ws"</span>, engine.<span class="fn">WSHandler</span>())</div>
-        </div>
-      </div>
+    <div class="label">Go quick start</div>
+    <h2>Serve a list of orders</h2>
+    <p>These Go fragments belong in the same application. Import <code>github.com/FrankFMY/arcana</code> and <code>context</code>. The server setup also uses <code>net/http</code> and <code>github.com/jackc/pgx/v5/pgxpool</code>.</p>
+    <div class="code-section">
       <div class="code-explain">
-        <h3>1. Wire it up</h3>
-        <p>Built-in WebSocket transport &mdash; no Centrifugo, no Redis, no external services. Just Go + PostgreSQL.</p>
-        <ul><li>No framework lock-in &mdash; works with Chi, Gin, stdlib</li><li>No schema changes required in your database</li><li>Auth pluggable &mdash; cookies, JWT, API keys, token-based</li></ul>
+        <h3>1. Define the graph</h3>
+        <p>This example assumes an <code>orders</code> table with text columns for a unique ID, workspace ID and status. It lists up to 20 orders with the requested status.</p>
+        <p>The factory reads the workspace from the server identity. It assumes every member may read these fields for the entire workspace. Enforce that policy in your application.</p>
+        <dl>
+          <dt>Dependencies</dt>
+          <dd>Include columns used for filtering and sorting as well as the fields you return.</dd>
+          <dt>Rows and references</dt>
+          <dd><code>AddRow</code> stores field values. <code>AddRef</code> records where the row appears in the list.</dd>
+        </dl>
       </div>
-    </div>
-    <div class="code-section reveal" style="margin-top:56px">
-      <div class="code-explain">
-        <h3>2. Define a graph</h3>
-        <p>A graph is a named query with dependencies. Plain Go &mdash; no DSL, no YAML, no magic.</p>
-        <ul><li>Factory returns refs (structure) + tables (normalized data)</li><li>Deps declare which tables trigger re-computation</li><li>ParamSchema validates and types client inputs</li></ul>
-      </div>
-      <div>
-        <div class="code-block">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>graphs/orders.go</div>
-          <div class="code-body"><span class="kw">var</span> OrdersList = arcana.GraphDef{
+      <div class="code-block">
+        <div class="code-header">orders.go · graph definition</div>
+        <pre class="code-body" tabindex="0"><code><span class="kw">var</span> OrdersList = arcana.GraphDef{
     Key: <span class="st">"orders_list"</span>,
     Params: arcana.ParamSchema{
-        <span class="st">"status"</span>: arcana.<span class="fn">ParamString</span>(),
-        <span class="st">"limit"</span>:  arcana.<span class="fn">ParamInt</span>().<span class="fn">Default</span>(<span class="nu">50</span>),
+        "status": arcana.ParamString().Required(),
     },
-    Deps: []arcana.TableDep{
-        {Table: <span class="st">"orders"</span>, Columns: []<span class="tp">string</span>{<span class="st">"status"</span>}},
-    },
+    Deps: []arcana.TableDep{{
+        Table:   "orders",
+        Columns: []string{"id", "workspace_id", "status"},
+    }},
     Factory: <span class="kw">func</span>(ctx context.Context,
         q arcana.Querier, p arcana.Params,
-    ) (*arcana.Result, <span class="tp">error</span>) {
-        rows, _ := q.<span class="fn">Query</span>(ctx, <span class="st">`
-          SELECT id, number, status, total
-          FROM orders WHERE org_id = $1`</span>,
-            arcana.<span class="fn">WorkspaceID</span>(ctx))
-        <span class="cm">// ... scan, result.AddRow + AddRef</span>
+    ) (*arcana.Result, error) {
+        rows, err := q.Query(ctx, <span class="st">`
+            SELECT id, status FROM orders
+            WHERE workspace_id = $1 AND status = $2
+            ORDER BY id LIMIT 20`,</span>
+            arcana.WorkspaceID(ctx), p.String("status"))
+        if err != nil {
+            return nil, err
+        }
+        defer rows.Close()
+
+        result := arcana.NewResult()
+        for rows.Next() {
+            var id, status string
+            if err := rows.Scan(&amp;id, &amp;status); err != nil {
+                return nil, err
+            }
+            result.<span class="fn">AddRow</span>("orders", id, map[string]any{
+                "id": id, "status": status,
+            })
+            result.<span class="fn">AddRef</span>(arcana.Ref{
+                Table: "orders", ID: id,
+                Fields: []string{"id", "status"},
+            })
+        }
+        return result, rows.Err()
     },
-}</div>
+}</code></pre>
+      </div>
+    </div>
+    <div class="code-section">
+      <div class="code-explain">
+        <h3>2. Start the engine</h3>
+        <p>Pass your server context, pgx pool, router and authentication callbacks to <code>mountArcana</code>. Register graphs and any <a href="#mutations">mutations</a> before <code>Start</code>. Check the returned error and call <code>engine.Stop()</code> at shutdown.</p>
+        <p>Both callbacks must verify credentials and return an <code>arcana.Identity</code> with a unique session ID (<code>SeanceID</code>), <code>UserID</code> and authorized <code>WorkspaceID</code>, or reject the request with an error.</p>
+        <p>The SDK sends its token in the first WebSocket message. Creating the transport explicitly keeps that handshake separate from the HTTP <code>AuthFunc</code>.</p>
+        <p>The Go command selects the current main branch and records the resolved revision in go.mod. The application chooses the mount paths. This guide pairs <code>/arcana</code> with <code>/arcana/ws</code>.</p>
+      </div>
+      <div class="code-block">
+        <div class="code-header">server.go · application helper</div>
+        <pre class="code-body" tabindex="0"><code><span class="kw">func</span> <span class="fn">mountArcana</span>(
+    ctx context.Context,
+    pool *pgxpool.Pool,
+    mux *http.ServeMux,
+    authenticate arcana.AuthFunc,
+    verifyToken func(string) (*arcana.Identity, error),
+) (*arcana.Engine, error) {
+    ws := arcana.NewWSTransport(arcana.WSTransportConfig{
+        TokenAuthFunc: verifyToken,
+    })
+    engine := arcana.New(arcana.Config{
+        Pool:      arcana.PgxQuerier(pool),
+        Transport: ws,
+        AuthFunc:  authenticate,
+    })
+    if err := engine.Register(OrdersList); err != nil {
+        return nil, err
+    }
+    if err := engine.Start(ctx); err != nil {
+        return nil, err
+    }
+
+    mux.Handle(<span class="st">"/arcana/ws"</span>, engine.WSHandler())
+    mux.Handle(<span class="st">"/arcana/"</span>, http.StripPrefix(
+        "/arcana", engine.Handler()))
+    return engine, nil
+}</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sdk">
+  <div class="container">
+    <div class="label">TypeScript SDK</div>
+    <h2>Connect a browser client</h2>
+    <p>The ESM package <code>@frankfmy/arcana-sdk</code> has its own version. For SDK 0.1.0, use Node.js 22 or later for tooling. Install the <a href="https://www.npmjs.com/package/@frankfmy/arcana-sdk/v/0.1.0">published SDK</a> or <a href="https://github.com/FrankFMY/Arcana/tree/main/sdk#build-and-install-from-source">build from source</a>.</p>
+    <div class="code-section">
+      <div class="code-explain">
+        <h3>3. Open one connection</h3>
+        <p>Serve the app and the Go routes from the same HTTP or HTTPS origin. The browser supplies the host and port. Use HTTPS and WSS in production.</p>
+        <p>Your app supplies the authorized workspace ID and an <code>auth</code> callback that returns a current user token for each handshake. Keep server credentials on the server.</p>
+        <p>Await <code>openClient</code> before rendering subscribers. A resolved <code>connect</code> can still leave the client disconnected or offline, so check its status.</p>
+        <div class="links">
+          <a href="https://github.com/FrankFMY/Arcana/tree/main/sdk#readme">SDK guide</a>
+          <a href="https://github.com/FrankFMY/Arcana/blob/main/sdk/index.ts">Public exports</a>
+        </div>
+      </div>
+      <div>
+        <div class="code-block">
+          <div class="code-header">Terminal · registry install</div>
+          <pre class="code-body" tabindex="0"><code>npm install @frankfmy/arcana-sdk@0.1.0</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-header">client.ts · browser</div>
+          <pre class="code-body" tabindex="0"><code><span class="kw">import</span> {
+  ArcanaClient,
+  ArcanaWSTransport,
+} <span class="kw">from</span> <span class="st">"@frankfmy/arcana-sdk"</span>;
+
+<span class="kw">export async function</span> <span class="fn">openClient</span>(
+  workspaceId: string,
+  auth: () =&gt; string | Promise&lt;string&gt;,
+) {
+  const host = window.location.origin;
+  const mount = <span class="st">"/arcana"</span>;
+  const socket = new URL(`${mount}/ws`, host);
+  socket.protocol = socket.protocol === "https:"
+    ? "wss:" : "ws:";
+
+  const transport = new ArcanaWSTransport({
+    url: socket.href,
+    auth,
+  });
+  const client = new ArcanaClient({
+    apiUrl: host + mount,
+    transport,
+  });
+
+  await client.<span class="fn">connect</span>(workspaceId);
+  if (client.status !== "connected") {
+    client.disconnect();
+    throw new Error("Arcana connection unavailable");
+  }
+  return client;
+}</code></pre>
         </div>
       </div>
     </div>
-    <div class="code-section reveal" style="margin-top:56px">
+
+    <div class="code-section">
+      <div class="code-explain">
+        <h3>4. Read the rows</h3>
+        <p>The handle’s <code>data</code> contains references. Read the corresponding rows with <code>getRow</code> and treat them as read-only. This example renders order IDs into a DOM element supplied by your app.</p>
+        <p>Save the cleanup function with <code>const stop = await showOrders(client, element)</code>. Call <code>stop()</code> when the screen closes. Handle connection and subscription errors in your app.</p>
+        <p>After removing all subscribers, call <code>client.disconnect()</code> when the session ends. Create a fresh client for each user or workspace change.</p>
+      </div>
+      <div class="code-block">
+        <div class="code-header">orders.ts · plain TypeScript</div>
+        <pre class="code-body" tabindex="0"><code><span class="kw">import type</span> {
+  ArcanaClient,
+  ViewHandle,
+} <span class="kw">from</span> <span class="st">"@frankfmy/arcana-sdk"</span>;
+
+<span class="kw">export async function</span> <span class="fn">showOrders</span>(
+  client: ArcanaClient,
+  element: HTMLElement,
+) {
+  let view: ViewHandle;
+  view = await client.<span class="fn">subscribe</span>(
+    <span class="st">"orders_list"</span>,
+    { status: "open" },
+    { onUpdate: render },
+  );
+
+  function render() {
+    if (!view) return;
+    const ids = view.data.map(ref =&gt; {
+      const row = client.getRow(ref.table, ref.id);
+      return row?.["id"] ?? ref.id;
+    });
+    element.textContent = ids.join(", ");
+  }
+
+  render();
+  return () =&gt; view.destroy();
+}</code></pre>
+      </div>
+    </div>
+
+    <div class="code-section" id="adapters">
+      <div class="code-explain">
+        <h3>Use a framework adapter</h3>
+        <p>These components display the number of open orders in the view. Use one in place of <code>showOrders</code>. Pass the connected client as a prop and mount only in the browser.</p>
+        <dl>
+          <dt>React and Vue</dt>
+          <dd>Install the optional peer you use, React <code>^19.2.4</code> or Vue <code>^3.5.42</code>. Put the provider in a parent. The child’s <code>useView</code> releases the view on unmount. Both adapters also expose <code>useRow</code> and <code>useStatus</code>.</dd>
+          <dt>Svelte 5</dt>
+          <dd>Read the store through <code>$view</code>. Call <code>view.destroy()</code> on component teardown to release the underlying subscription.</dd>
+        </dl>
+        <p>The app owns the shared connection. Unmount these components before switching clients.</p>
+      </div>
       <div>
-        <div class="tab-bar">
-          <button class="tab-btn active" data-tab="react">React</button>
-          <button class="tab-btn" data-tab="vue">Vue</button>
-          <button class="tab-btn" data-tab="svelte">Svelte</button>
+        <div class="tab-bar" role="tablist" aria-label="Framework examples" hidden>
+          <button type="button" class="tab-btn" role="tab" id="react" data-tab="react" aria-controls="tab-react" aria-selected="true">React</button>
+          <button type="button" class="tab-btn" role="tab" id="vue" data-tab="vue" aria-controls="tab-vue" aria-selected="false" tabindex="-1">Vue</button>
+          <button type="button" class="tab-btn" role="tab" id="svelte" data-tab="svelte" aria-controls="tab-svelte" aria-selected="false" tabindex="-1">Svelte</button>
         </div>
         <div class="tab-code">
-          <div class="tab-panel active" id="tab-react">
+          <div class="tab-panel" id="tab-react">
             <div class="code-block">
-              <div class="code-body"><span class="kw">import</span> { useView, useRow } <span class="kw">from</span> <span class="st">"@arcana/react"</span>;
+              <div class="code-header">React · App.tsx</div>
+              <pre class="code-body" tabindex="0"><code><span class="kw">import type</span> { ArcanaClient } <span class="kw">from</span> <span class="st">"@frankfmy/arcana-sdk"</span>;
+<span class="kw">import</span> {
+  ArcanaProvider,
+  useView,
+} <span class="kw">from</span> <span class="st">"@frankfmy/arcana-sdk/adapters/react"</span>;
 
-<span class="kw">function</span> <span class="fn">OrdersList</span>() {
-  <span class="kw">const</span> { data, loading } = <span class="fn">useView</span>(<span class="st">"orders_list"</span>, {
-    status: <span class="st">"active"</span>, limit: <span class="nu">20</span>
-  });
-
-  <span class="kw">if</span> (loading) <span class="kw">return</span> &lt;Spinner /&gt;;
-  <span class="kw">return</span> data.<span class="fn">map</span>(ref =&gt;
-    &lt;OrderRow key={ref.id} id={ref.id} /&gt;
+<span class="kw">export function</span> <span class="fn">App</span>({ client }: { client: ArcanaClient }) {
+  return (
+    &lt;ArcanaProvider client={client}&gt;
+      &lt;Orders /&gt;
+    &lt;/ArcanaProvider&gt;
   );
-}</div>
+}
+
+function Orders() {
+  const { data, loading } = useView("orders_list", {
+    status: "open",
+  });
+  if (loading) return &lt;p&gt;Loading…&lt;/p&gt;;
+  return &lt;p&gt;Open orders in view: {data.length}&lt;/p&gt;;
+}</code></pre>
             </div>
           </div>
           <div class="tab-panel" id="tab-vue">
             <div class="code-block">
-              <div class="code-body"><span class="kw">import</span> { useView, useRow } <span class="kw">from</span> <span class="st">"@arcana/vue"</span>;
+              <div class="code-header">Vue · App.vue</div>
+              <pre class="code-body" tabindex="0"><code>&lt;script setup lang="ts"&gt;
+  <span class="kw">import type</span> { ArcanaClient } from <span class="st">"@frankfmy/arcana-sdk"</span>;
+  <span class="kw">import</span> { provideArcana } from
+    <span class="st">"@frankfmy/arcana-sdk/adapters/vue"</span>;
+  import Orders from "./Orders.vue";
 
-<span class="kw">const</span> { data, loading } = <span class="fn">useView</span>(<span class="st">"orders_list"</span>, () =&gt; ({
-  status: <span class="st">"active"</span>, limit: <span class="nu">20</span>
-}));
+  const props = defineProps&lt;{ client: ArcanaClient }&gt;();
+  provideArcana(props.client);
+&lt;/script&gt;
 
-<span class="cm">&lt;!-- Template --&gt;</span>
-&lt;Spinner <span class="kw">v-if</span>=<span class="st">"loading"</span> /&gt;
-&lt;<span class="kw">template</span> <span class="kw">v-else</span>&gt;
-  &lt;OrderRow
-    <span class="kw">v-for</span>=<span class="st">"ref in data"</span>
-    :key=<span class="st">"ref.id"</span>
-    :id=<span class="st">"ref.id"</span> /&gt;
-&lt;/<span class="kw">template</span>&gt;</div>
+&lt;template&gt;&lt;Orders /&gt;&lt;/template&gt;</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-header">Vue · Orders.vue</div>
+              <pre class="code-body" tabindex="0"><code>&lt;script setup lang="ts"&gt;
+  <span class="kw">import</span> { useView } from
+    <span class="st">"@frankfmy/arcana-sdk/adapters/vue"</span>;
+
+  const { data, loading } = useView("orders_list", () =&gt; ({
+    status: "open",
+  }));
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;p v-if="loading"&gt;Loading…&lt;/p&gt;
+  &lt;p v-else&gt;Open orders in view: {{ data.length }}&lt;/p&gt;
+&lt;/template&gt;</code></pre>
             </div>
           </div>
           <div class="tab-panel" id="tab-svelte">
             <div class="code-block">
-              <div class="code-body"><span class="kw">import</span> { arcana } <span class="kw">from</span> <span class="st">"$lib/arcana"</span>;
+              <div class="code-header">Svelte 5 · Orders.svelte</div>
+              <pre class="code-body" tabindex="0"><code>&lt;script lang="ts"&gt;
+  <span class="kw">import</span> { onDestroy, untrack } from "svelte";
+  <span class="kw">import type</span> { ArcanaClient } from <span class="st">"@frankfmy/arcana-sdk"</span>;
+  <span class="kw">import</span> { createSubscription } from
+    <span class="st">"@frankfmy/arcana-sdk/adapters/svelte"</span>;
 
-<span class="kw">const</span> orders = arcana.<span class="fn">subscribe</span>(<span class="st">"orders_list"</span>, {
-    status: <span class="st">"active"</span>,
-    limit: <span class="nu">20</span>
-});
+  let { client }: { client: ArcanaClient } = $props();
+  // This component owns one subscription for its entire lifetime.
+  const view = untrack(() =&gt; createSubscription(client, "orders_list", {
+    status: "open",
+  }));
+  onDestroy(() =&gt; view.destroy());
+&lt;/script&gt;
 
-<span class="cm">// orders.data updates automatically</span>
-
-{#each orders.data <span class="kw">as</span> ref}
-  &lt;OrderRow order={arcana.<span class="fn">row</span>(<span class="st">"orders"</span>, ref.id)} /&gt;
-{/each}</div>
+{#if $view.loading}
+  &lt;p&gt;Loading…&lt;/p&gt;
+{:else if $view.error}
+  &lt;p&gt;Orders unavailable&lt;/p&gt;
+{:else}
+  &lt;p&gt;Open orders in view: {$view.data.length}&lt;/p&gt;
+{/if}</code></pre>
             </div>
           </div>
         </div>
       </div>
-      <div class="code-explain">
-        <h3>3. Subscribe from frontend</h3>
-        <p>One hook. No event listeners. No manual refetching. Data arrives as normalized diffs &mdash; your framework applies them with zero full re-renders.</p>
-        <ul><li>React, Vue 3, and Svelte 5 adapters</li><li>Auto-unsubscribe on component destroy</li><li>Offline-first with IndexedDB adapter</li><li>Type-safe params from codegen</li></ul>
-      </div>
     </div>
+    <p class="note"><strong>Optional offline storage.</strong> The example keeps rows in memory. <code>IndexedDBStorageAdapter</code> stores unencrypted browser snapshots that can outlive a session. Use a separate database per user and workspace, plan cache removal and reauthorize requests on the server. See the <a href="https://github.com/FrankFMY/Arcana/blob/main/sdk/SECURITY.md">SDK security guidance</a>.</p>
   </div>
 </section>
 
-<div class="divider"></div>
-
-<section>
-  <div class="container">
-    <div class="reveal"><div class="section-label">The Difference</div><div class="section-title">Without Arcana vs With Arcana</div></div>
-    <div class="comparison reveal">
-      <div class="comp-card comp-before">
-        <h4>Without Arcana</h4>
-        <div class="code-body"><span class="cm">// fetch data</span>
-<span class="kw">const</span> res = <span class="kw">await</span> fetch(<span class="st">"/api/orders"</span>)
-<span class="kw">const</span> orders = <span class="kw">await</span> res.json()
-
-<span class="cm">// subscribe to events</span>
-ws.on(<span class="st">"order.created"</span>, (e) =&gt; { ... })
-ws.on(<span class="st">"order.updated"</span>, (e) =&gt; { ... })
-ws.on(<span class="st">"order.deleted"</span>, (e) =&gt; { ... })
-ws.on(<span class="st">"order.paid"</span>, (e) =&gt; { ... })
-ws.on(<span class="st">"order.shipped"</span>, (e) =&gt; { ... })
-
-<span class="cm">// map events to state</span>
-<span class="cm">// handle reconnect</span>
-<span class="cm">// handle stale data</span>
-<span class="cm">// handle pagination</span>
-<span class="cm">// repeat for every screen...</span></div>
-        <div class="comp-lines">~50 lines per screen &times; 100 screens = <strong style="color:var(--red)">5,000 lines</strong></div>
-      </div>
-      <div class="comp-card comp-after">
-        <h4>With Arcana</h4>
-        <div class="code-body"><span class="kw">const</span> { data } = <span class="fn">useView</span>(
-  <span class="st">"orders_list"</span>,
-  { status: <span class="st">"active"</span>, limit: <span class="nu">20</span> }
-)
-
-<span class="cm">// That's it.</span>
-<span class="cm">// Data syncs automatically.</span>
-<span class="cm">// Reconnect handled.</span>
-<span class="cm">// Offline supported.</span>
-<span class="cm">// Types generated.</span></div>
-        <div class="comp-lines" style="color:var(--accent)">1 hook per screen &times; 100 screens = <strong>100 lines</strong></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- MUTATIONS -->
 <section id="mutations">
   <div class="container">
-    <div class="reveal">
-      <div class="section-label">Write Operations</div>
-      <div class="section-title">Mutations with auto-invalidation</div>
-      <div class="section-desc">Define server-side write operations. Execute via HTTP or WebSocket. Changed data automatically triggers reactive updates for all subscribers.</div>
-    </div>
-    <div class="code-section reveal" style="margin-top:48px">
-      <div>
+    <div class="label">Mutations</div>
+    <h2>Ship an open order</h2>
+    <p>A mutation handler writes to the database and reports changed rows. Arcana uses those changes to re-evaluate affected subscriptions. A shipped order leaves the open orders view.</p>
+    <div class="code-section">
+      <div class="code-explain">
+        <h3>Register the action</h3>
+        <p>Insert this block before <code>engine.Start(ctx)</code> in <code>mountArcana</code>. The example assumes your authentication callbacks grant <code>orders:ship</code> only to users who may ship any open order in their workspace.</p>
         <div class="code-block">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>mutations.go</div>
-          <div class="code-body"><span class="kw">var</span> CreateTask = arcana.MutationDef{
-    Key: <span class="st">"create_task"</span>,
+          <div class="code-header">server.go · registration fragment</div>
+          <pre class="code-body" tabindex="0"><code>err := engine.RegisterMutation(ShipOrder)
+if err != nil {
+    return nil, err
+}</code></pre>
+        </div>
+        <p>In an async function, use the connected <code>client</code> and the selected order’s string ID, <code>orderId</code>. Handle errors in your app.</p>
+        <div class="code-block">
+          <div class="code-header">TypeScript · call fragment</div>
+          <pre class="code-body" tabindex="0"><code>await client.<span class="fn">mutate</span>(<span class="st">"ship_order"</span>, {
+  id: orderId,
+});</code></pre>
+        </div>
+        <p>React and Vue also expose <code>useMutation</code>. In Svelte, call the core client as shown.</p>
+      </div>
+      <div class="code-block">
+        <div class="code-header">orders.go · mutation definition</div>
+        <pre class="code-body" tabindex="0"><code><span class="kw">var</span> ShipOrder = arcana.MutationDef{
+    Key: <span class="st">"ship_order"</span>,
     Params: arcana.ParamSchema{
-        <span class="st">"title"</span>:  arcana.<span class="fn">ParamString</span>().<span class="fn">Required</span>(),
-        <span class="st">"status"</span>: arcana.<span class="fn">ParamString</span>().<span class="fn">Default</span>(<span class="st">"todo"</span>),
+        "id": arcana.ParamString().Required(),
     },
     Handler: <span class="kw">func</span>(ctx context.Context,
         q arcana.Querier, p arcana.Params,
-    ) (*arcana.MutationResult, <span class="tp">error</span>) {
-        id := uuid.<span class="fn">New</span>()
-        q.<span class="fn">Exec</span>(ctx, <span class="st">`INSERT INTO tasks ...`</span>,
-            id, p.<span class="fn">String</span>(<span class="st">"title"</span>))
+    ) (*arcana.MutationResult, error) {
+        user := arcana.IdentityFromCtx(ctx)
+        if user == nil || !user.HasPermission("orders:ship") {
+            return nil, arcana.ErrForbidden
+        }
 
-        <span class="kw">return</span> &amp;arcana.MutationResult{
-            Data: <span class="kw">map</span>[<span class="tp">string</span>]<span class="tp">any</span>{<span class="st">"id"</span>: id},
+        var id string
+        err := q.<span class="fn">QueryRow</span>(ctx, <span class="st">`
+            UPDATE orders SET status = 'shipped'
+            WHERE workspace_id = $1 AND id = $2
+              AND status = 'open'
+            RETURNING id`,</span>
+            user.WorkspaceID, p.String("id")).Scan(&amp;id)
+        if err != nil {
+            return nil, err
+        }
+
+        return &amp;arcana.MutationResult{
+            Data: map[string]any{"id": id},
             Changes: []arcana.Change{{
-                Table: <span class="st">"tasks"</span>, RowID: id,
+                Table: "orders", RowID: id,
+                Columns: []string{"status"},
             }},
-        }, <span class="nu">nil</span>
+        }, nil
     },
-}
-
-engine.<span class="fn">RegisterMutation</span>(CreateTask)</div>
-        </div>
-      </div>
-      <div class="code-explain">
-        <h3>Define once, call from anywhere</h3>
-        <p>Mutations are registered on the server with typed parameters and a handler function. The result declares which rows changed &mdash; Arcana handles the rest.</p>
-        <ul>
-          <li><strong style="color:var(--text-bright)">HTTP</strong> &mdash; <code>POST /mutate</code> with <code>{"action":"create_task","params":{...}}</code></li>
-          <li><strong style="color:var(--text-bright)">WebSocket</strong> &mdash; <code>{"type":"mutate","action":"create_task"}</code> over the same WS connection</li>
-          <li><strong style="color:var(--text-bright)">Auto-invalidation</strong> &mdash; Changes trigger the diff pipeline, all affected views update</li>
-          <li><strong style="color:var(--text-bright)">Frontend</strong> &mdash; <code>useMutation("create_task")</code> in React/Vue/Svelte</li>
-        </ul>
+}</code></pre>
       </div>
     </div>
   </div>
 </section>
-
-<div class="divider"></div>
 
 <section id="architecture">
   <div class="container">
-    <div class="reveal"><div class="section-label">Under the Hood</div><div class="section-title">Architecture</div><div class="section-desc">Arcana is an embeddable library, not a service. It runs inside your Go process with zero external dependencies beyond PostgreSQL.</div></div>
-    <div class="arch-diagram reveal">
-      <div class="arch-row"><div class="arch-box arch-client">React</div><div class="arch-box arch-client">Vue 3</div><div class="arch-box arch-client">Svelte 5</div><div class="arch-box arch-client">Mobile / Capacitor</div></div>
-      <div class="arch-arrow"><span>&#8597;</span> Built-in WebSocket / Centrifugo / Custom</div>
-      <div class="arch-row" style="gap:10px"><div class="arch-box arch-core">Registry</div><div class="arch-box arch-core">DataStore</div><div class="arch-box arch-core">Invalidator</div><div class="arch-box arch-core">Mutations</div></div>
-      <div class="arch-arrow"><span>&#8597;</span> table_diff + view_diff + mutate</div>
-      <div class="arch-row" style="gap:10px"><div class="arch-box arch-transport">WSTransport</div><div class="arch-box arch-transport">DevTools</div><div class="arch-box arch-transport">HTTP Handler</div></div>
-      <div class="arch-arrow"><span>&#8597;</span> SQL / pg_notify / WAL</div>
-      <div class="arch-row"><div class="arch-box arch-db">PostgreSQL</div></div>
+    <div class="label">Architecture</div>
+    <h2>How changes reach a view</h2>
+    <p>The engine runs inside your Go process. Its registry maps tables and columns to graphs. When a change matches a dependency, the engine runs the factory for active subscriptions and compares the results.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="label">Workspace</div>
+        <h3><code>table_diff</code></h3>
+        <p>Row patches carry a table, ID, version and field operations. The transport broadcasts them to the workspace.</p>
+      </div>
+      <div class="feature-card">
+        <div class="label">Session</div>
+        <h3><code>view_diff</code></h3>
+        <p>When references change, the subscriber receives a patch to the list, a view version and row data for added references. Use unique row identities and a stable sort key: a pure reorder is not a membership change.</p>
+      </div>
+      <div class="feature-card">
+        <div class="label">Transport</div>
+        <h3>Delivery options</h3>
+        <p>Use the built-in WebSocket transport or supply a Go <code>Transport</code>, such as Centrifugo, with a matching client and authenticated HTTP calls.</p>
+      </div>
     </div>
+    <p class="note"><strong>Plan for workspace broadcasts.</strong> Any connected workspace member can receive row patches, even without that view. Only include fields appropriate for the whole audience. Authenticate clients and enforce read and write permissions on the server.</p>
   </div>
 </section>
 
-<div class="divider"></div>
-
-<!-- CHANGE DETECTION -->
 <section id="change-detection">
   <div class="container">
-    <div class="reveal">
-      <div class="section-label">Change Detection</div>
-      <div class="section-title">Three ways to detect changes</div>
-      <div class="section-desc">Choose the mode that fits your architecture. All three feed into the same invalidation pipeline &mdash; you can even combine them.</div>
-    </div>
-    <div class="features-grid" style="grid-template-columns: repeat(3, 1fr); margin-top: 48px;">
-      <div class="feature-card reveal reveal-delay-1">
-        <div class="feature-icon fi-green">&#9889;</div>
-        <h3>1. Explicit Notify</h3>
-        <p style="margin-bottom:16px">Call <code>engine.Notify()</code> after mutations. Simple, full control.</p>
-        <div class="code-block" style="border-radius:10px">
-          <div class="code-body" style="padding:16px; font-size:12px; line-height:1.7">db.Exec(<span class="st">"UPDATE users SET name=$1"</span>, name)
-engine.<span class="fn">NotifyTable</span>(ctx,
-  <span class="st">"users"</span>, id, []<span class="tp">string</span>{<span class="st">"name"</span>})</div>
-        </div>
+    <div class="label">Change detection</div>
+    <h2>Report database changes</h2>
+    <p>Explicit notifications work by default and remain available alongside a configured <code>ChangeDetector</code>.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="label">Application</div>
+        <h3>Explicit notification</h3>
+        <p>For writes outside registered mutations, call <code>engine.NotifyTable</code> after commit with the context, table name, row ID and changed columns.</p>
       </div>
-      <div class="feature-card reveal reveal-delay-2">
-        <div class="feature-icon fi-blue">&#128226;</div>
-        <h3>2. pg_notify Triggers</h3>
-        <p style="margin-bottom:16px">Auto-generated triggers. Zero app instrumentation after setup.</p>
-        <div class="code-block" style="border-radius:10px">
-          <div class="code-body" style="padding:16px; font-size:12px; line-height:1.7">arcana.<span class="fn">EnsureTriggers</span>(ctx, pool,
-  <span class="st">"arcana_changes"</span>,
-  engine.Registry().<span class="fn">RepTable</span>())
-
-engine := arcana.<span class="fn">New</span>(arcana.Config{
-  ChangeDetector: arcana.<span class="fn">NewPGNotifyListener</span>(cfg),
-})</div>
-        </div>
+      <div class="feature-card">
+        <div class="label">Triggers</div>
+        <h3>LISTEN / NOTIFY</h3>
+        <p>Use <code>arcana.NewPGNotifyListener</code> with a <code>PGNotifyConn</code>. Review SQL from <code>GenerateTriggerSQL</code> and install triggers on the same notification channel.</p>
       </div>
-      <div class="feature-card reveal reveal-delay-3">
-        <div class="feature-icon fi-purple">&#128752;</div>
-        <h3>3. WAL Replication</h3>
-        <p style="margin-bottom:16px">Logical replication stream. Captures all DML. Most reliable.</p>
-        <div class="code-block" style="border-radius:10px">
-          <div class="code-body" style="padding:16px; font-size:12px; line-height:1.7">engine := arcana.<span class="fn">New</span>(arcana.Config{
-  ChangeDetector: arcana.<span class="fn">NewWALListener</span>(
-    arcana.WALConfig{
-      ConnString: connStr,
-      SlotName:   <span class="st">"arcana_slot"</span>,
-      Tables:     []<span class="tp">string</span>{<span class="st">"users"</span>},
-  }),
-})</div>
-        </div>
+      <div class="feature-card">
+        <div class="label">Replication</div>
+        <h3>PostgreSQL WAL</h3>
+        <p>Use <code>arcana.NewWALListener</code> with <code>wal_level=logical</code>. Plan the replication slot, publication and database permissions before enabling it.</p>
       </div>
     </div>
   </div>
 </section>
 
-<div class="divider"></div>
-
-<!-- SDK SECTION -->
-<section id="sdk">
-  <div class="container">
-    <div class="reveal">
-      <div class="section-label">TypeScript SDK</div>
-      <div class="section-title">Frontend integration</div>
-      <div class="section-desc">Drop-in TypeScript client with React, Vue, and Svelte adapters, offline persistence, and auto-generated types.</div>
-    </div>
-    <div class="code-section reveal" style="margin-top:48px">
-      <div>
-        <div class="code-block">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>ArcanaClient + WS Transport</div>
-          <div class="code-body" style="font-size:12.5px"><span class="kw">import</span> { ArcanaClient } <span class="kw">from</span> <span class="st">"@arcana/sdk"</span>;
-<span class="kw">import</span> { ArcanaWSTransport } <span class="kw">from</span> <span class="st">"@arcana/ws"</span>;
-
-<span class="kw">const</span> transport = <span class="kw">new</span> <span class="fn">ArcanaWSTransport</span>({
-  url: <span class="st">"ws://localhost:8080/ws"</span>,
-});
-
-<span class="kw">const</span> client = <span class="kw">new</span> ArcanaClient({
-  apiUrl: <span class="st">"/arcana"</span>,
-  transport,
-});
-
-<span class="kw">await</span> client.<span class="fn">connect</span>(<span class="st">"workspace-uuid"</span>);
-
-<span class="cm">// Subscribe, mutate, disconnect</span>
-<span class="kw">const</span> handle = <span class="kw">await</span> client.<span class="fn">subscribe</span>(
-  <span class="st">"orders"</span>, { limit: <span class="nu">20</span> },
-  { onUpdate: () =&gt; refresh() }
-);
-
-<span class="kw">await</span> client.<span class="fn">mutate</span>(<span class="st">"create_task"</span>, {
-  title: <span class="st">"Ship feature"</span>
-});</div>
-        </div>
-      </div>
-      <div class="code-explain">
-        <h3>SDK Features</h3>
-        <ul>
-          <li><strong style="color:var(--text-bright)">WebSocket transport</strong> &mdash; subscribe, mutate, sync over a single WS connection with auto-reconnect</li>
-          <li><strong style="color:var(--text-bright)">React adapter</strong> &mdash; <code>useView</code>, <code>useRow</code>, <code>useMutation</code>, <code>useStatus</code> hooks with SSR support</li>
-          <li><strong style="color:var(--text-bright)">Vue 3 adapter</strong> &mdash; composables with <code>shallowRef</code> reactivity and <code>onUnmounted</code> cleanup</li>
-          <li><strong style="color:var(--text-bright)">Svelte 5 adapter</strong> &mdash; <code>createSubscription()</code> with $state reactivity</li>
-          <li><strong style="color:var(--text-bright)">Offline persistence</strong> &mdash; IndexedDB adapter caches state, auto-syncs on reconnect</li>
-          <li><strong style="color:var(--text-bright)">Type codegen</strong> &mdash; <code>go run ./cmd/arcana-gen</code> generates tables.d.ts + views.d.ts</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- HTTP API & CONFIG -->
 <section id="api">
   <div class="container">
-    <div class="reveal">
-      <div class="section-label">HTTP API</div>
-      <div class="section-title">Endpoints &amp; Configuration</div>
+    <div class="label">HTTP API</div>
+    <h2>Routes under <code>/arcana</code></h2>
+    <p>These are the public paths for the <a href="#how-it-works">Go setup above</a>. Configure <code>AuthFunc</code> to authenticate HTTP requests. The separate WebSocket handler uses <code>TokenAuthFunc</code> in this example.</p>
+    <div class="table-wrap" role="region" aria-label="Arcana routes" tabindex="0">
+      <table aria-label="Mounted HTTP and WebSocket endpoints">
+        <thead>
+          <tr><th scope="col">Route</th><th scope="col">Operation</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">POST <code>/arcana/subscribe</code></th><td>Subscribe to a graph with parameters.</td></tr>
+          <tr><th scope="row">POST <code>/arcana/unsubscribe</code></th><td>Remove a subscription from the session.</td></tr>
+          <tr><th scope="row">POST <code>/arcana/sync</code></th><td>Request catch-up patches or a snapshot.</td></tr>
+          <tr><th scope="row">POST <code>/arcana/mutate</code></th><td>Run a registered action with parameters.</td></tr>
+          <tr><th scope="row">GET <code>/arcana/active</code></th><td>List subscriptions for the current session.</td></tr>
+          <tr><th scope="row">GET <code>/arcana/schema</code></th><td>List tables and columns declared by graphs.</td></tr>
+          <tr><th scope="row">GET <code>/arcana/health</code></th><td>Read status, graph count and subscription count.</td></tr>
+          <tr><th scope="row">GET <code>/arcana/ws</code></th><td>Upgrade to WebSocket for subscriptions, sync and mutations.</td></tr>
+        </tbody>
+      </table>
     </div>
-    <div class="code-section reveal" style="margin-top:48px">
-      <div>
-        <div class="code-block">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>HTTP + WebSocket Endpoints</div>
-          <div class="code-body" style="font-size:12.5px; line-height:1.8"><span class="cm">// Mount</span>
-mux.Handle(<span class="st">"/arcana/"</span>, http.StripPrefix(
-  <span class="st">"/arcana"</span>, engine.<span class="fn">Handler</span>()))
-mux.Handle(<span class="st">"/ws"</span>, engine.<span class="fn">WSHandler</span>())
-
-<span class="kw">POST</span>  <span class="st">/subscribe</span>    <span class="cm">// Subscribe to graph</span>
-<span class="kw">POST</span>  <span class="st">/unsubscribe</span>  <span class="cm">// Unsubscribe</span>
-<span class="kw">POST</span>  <span class="st">/sync</span>         <span class="cm">// Reconnect sync</span>
-<span class="kw">POST</span>  <span class="st">/mutate</span>       <span class="cm">// Execute mutation</span>
-<span class="kw">GET</span>   <span class="st">/active</span>       <span class="cm">// List subscriptions</span>
-<span class="kw">GET</span>   <span class="st">/schema</span>       <span class="cm">// Table definitions</span>
-<span class="kw">GET</span>   <span class="st">/health</span>       <span class="cm">// Engine stats</span>
-
-<span class="cm">// WebSocket protocol (same WS connection):</span>
-<span class="cm">// subscribe, unsubscribe, sync, mutate</span>
-<span class="cm">// Request/reply with id + reply_to</span></div>
-        </div>
-      </div>
-      <div class="code-explain">
-        <h3>REST + WebSocket API</h3>
-        <p>All HTTP endpoints require authentication via <code style="font-family:var(--font-mono);font-size:12px;background:rgba(0,212,170,.08);padding:2px 6px;border-radius:4px;color:var(--accent)">AuthFunc</code>. WebSocket supports HTTP upgrade auth or token-based auth for SPAs.</p>
-        <div class="code-block" style="border-radius:10px; margin-top:16px">
-          <div class="code-header"><div class="code-dots"><span class="code-dot code-dot-r"></span><span class="code-dot code-dot-y"></span><span class="code-dot code-dot-g"></span></div>DevTools</div>
-          <div class="code-body" style="padding:16px; font-size:12px; line-height:1.7"><span class="cm">// Mount DevTools panel</span>
-mux.Handle(<span class="st">"/devtools/"</span>,
-  http.<span class="fn">StripPrefix</span>(<span class="st">"/devtools"</span>,
-    engine.<span class="fn">DevToolsHandler</span>()))
-
-<span class="cm">// GET /devtools/      → dashboard</span>
-<span class="cm">// GET /devtools/state → JSON state</span></div>
-        </div>
-      </div>
-    </div>
+    <p class="note"><strong>DevTools is a separate handler.</strong> <code>engine.DevToolsHandler()</code> serves a dashboard at its root and JSON at <code>/state</code>. It exposes schema and session details. Restrict access with your own administrative middleware if you mount it.</p>
   </div>
 </section>
-
-<div class="divider"></div>
 
 <section id="docs">
   <div class="container">
-    <div class="reveal"><div class="section-label">Documentation</div><div class="section-title">Learn Arcana</div></div>
+    <div class="label">Documentation</div>
+    <h2>Guides and source</h2>
     <div class="docs-grid">
-      <a href="https://github.com/FrankFMY/arcana#quick-start" class="doc-card reveal reveal-delay-1" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-green">&#128214;</div><h3>Quick Start</h3><p>Get running in 5 minutes. Install, define a graph, subscribe from any framework.</p></div></a>
-      <a href="https://github.com/FrankFMY/arcana#mutations" class="doc-card reveal reveal-delay-2" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-blue">&#128221;</div><h3>Mutations</h3><p>Server-side writes with typed params, auto-invalidation, HTTP and WebSocket execution.</p></div></a>
-      <a href="https://github.com/FrankFMY/arcana#transport" class="doc-card reveal reveal-delay-3" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-purple">&#128225;</div><h3>Transport</h3><p>Built-in WebSocket, Centrifugo, or custom. Auth modes, reconnect, protocol details.</p></div></a>
-      <a href="https://github.com/FrankFMY/arcana#devtools" class="doc-card reveal reveal-delay-1" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-yellow">&#129520;</div><h3>DevTools</h3><p>Built-in dashboard. Graphs, mutations, subscriptions, WS connections, data store.</p></div></a>
-      <a href="https://github.com/FrankFMY/arcana/tree/main/sdk" class="doc-card reveal reveal-delay-2" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-red">&#128312;</div><h3>TypeScript SDK</h3><p>Client, React/Vue/Svelte adapters, WebSocket transport, IndexedDB, codegen.</p></div></a>
-      <a href="https://github.com/FrankFMY/arcana/tree/main/examples" class="doc-card reveal reveal-delay-3" target="_blank" rel="noopener"><div class="feature-card"><div class="feature-icon fi-green">&#128161;</div><h3>Examples</h3><p>Basic setup, real-time dashboard with mutations, WS transport, and DevTools.</p></div></a>
+      <a class="doc-card" href="https://github.com/FrankFMY/Arcana/tree/main/sdk#readme">
+        <h3>TypeScript SDK <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></h3>
+        <p>Installation, framework peers, connection lifecycle and storage.</p>
+      </a>
+      <a class="doc-card" href="https://pkg.go.dev/github.com/FrankFMY/arcana">
+        <h3>Go reference <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></h3>
+        <p>Engine configuration, graph definitions and the GenerateTables and GenerateViews helpers.</p>
+      </a>
+      <a class="doc-card" href="https://github.com/FrankFMY/Arcana/tree/main/examples">
+        <h3>Go examples <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></h3>
+        <p>Basic setup and an in-memory dashboard. The demos use their own paths and sample identities.</p>
+      </a>
+    </div>
+    <div class="links">
+      <a href="https://github.com/FrankFMY/Arcana#quick-start">Go quick start</a>
+      <a href="https://github.com/FrankFMY/Arcana#mutations">Mutations</a>
+      <a href="https://github.com/FrankFMY/Arcana#transport">Transport</a>
+      <a href="https://github.com/FrankFMY/Arcana#devtools">DevTools</a>
+      <a href="#change-detection">Change detection</a>
+      <a href="https://github.com/FrankFMY/Arcana/releases">Go releases</a>
     </div>
   </div>
 </section>
-
-<div class="divider"></div>
-
-<section class="cta">
-  <div class="container reveal">
-    <div class="cta-title">Start building reactive apps today</div>
-    <div class="cta-desc">One Go library. One subscribe call. Built-in WebSocket. React, Vue, Svelte. Real-time data sync that just works.</div>
-    <div class="hero-actions">
-      <a href="https://github.com/FrankFMY/arcana" class="btn-primary" target="_blank" rel="noopener">Get Started</a>
-      <a href="https://github.com/FrankFMY/arcana/stargazers" class="btn-secondary" target="_blank" rel="noopener">Star on GitHub</a>
-    </div>
-  </div>
-</section>
-
+</main>
 <footer>
   <div class="container">
-    <p style="margin-bottom:8px"><strong style="color:var(--text-bright)">Arcana</strong> &mdash; reactive data sync for Go</p>
-    <p>MIT License &middot; <a href="https://github.com/FrankFMY/arcana">github.com/FrankFMY/arcana</a></p>
+    <strong>Arcana</strong>
+    <span>By <a href="https://github.com/FrankFMY">Artem Prianishnikov (FrankFMY)</a></span>
+    <a href="https://github.com/FrankFMY/Arcana/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/FrankFMY/Arcana">github.com/FrankFMY/Arcana</a>
   </div>
 </footer>
 
 <script>
-var observer = new IntersectionObserver(function(entries) {
-  for (var i = 0; i < entries.length; i++) {
-    if (entries[i].isIntersecting) entries[i].target.classList.add('visible');
+const tabList = document.querySelector('.tab-bar');
+const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+
+function selectTab(index) {
+  tabs.forEach((tab, i) => {
+    const active = i === index;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    panels[i].hidden = !active;
+  });
+}
+
+tabs.forEach((tab, index) => {
+  panels[index].setAttribute('role', 'tabpanel');
+  panels[index].setAttribute('aria-labelledby', tab.id);
+  tab.addEventListener('click', () => selectTab(index));
+  tab.addEventListener('keydown', event => {
+    let next;
+    switch (event.key) {
+      case 'ArrowRight': next = (index + 1) % tabs.length; break;
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    selectTab(next);
+    tabs[next].focus();
+  });
+});
+
+function showLinkedPanel() {
+  const index = panels.findIndex(panel => '#' + panel.id === location.hash);
+  if (index >= 0) {
+    selectTab(index);
+    panels[index].scrollIntoView();
   }
-}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
-document.querySelectorAll('.reveal').forEach(function(el) { observer.observe(el); });
+}
 
-window.addEventListener('scroll', function() {
-  document.getElementById('nav').classList.toggle('scrolled', window.scrollY > 60);
-}, { passive: true });
+selectTab(0);
+tabList.hidden = false;
+showLinkedPanel();
+window.addEventListener('hashchange', showLinkedPanel);
 
-document.getElementById('copyBtn').addEventListener('click', function() {
-  var btn = this;
-  navigator.clipboard.writeText('go get github.com/FrankFMY/arcana').then(function() {
-    btn.classList.add('copied');
-    setTimeout(function() { btn.classList.remove('copied'); }, 2000);
+const copyButton = document.getElementById('copyBtn');
+if (navigator.clipboard && navigator.clipboard.writeText) {
+  copyButton.hidden = false;
+  const status = document.getElementById('copy-status');
+  let timeout;
+  copyButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('install').textContent);
+      status.textContent = 'Go command copied.';
+    } catch {
+      status.textContent = 'Select the command to copy it manually.';
+    }
+    clearTimeout(timeout);
+    timeout = setTimeout(() => { status.textContent = ''; }, 3000);
   });
-});
-
-// Framework tabs
-document.querySelectorAll('.tab-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
-    document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
-    btn.classList.add('active');
-    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-  });
-});
+}
 </script>
 </body>
 </html>
